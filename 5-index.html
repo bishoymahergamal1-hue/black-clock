@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Black Clock">
+<meta name="application-name" content="Black Clock">
+<title>Black Clock</title>
+<style>
+  :root { color-scheme: dark; --ink:#f7f7f7; --muted:#777; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; margin:0; background:#000; color:var(--ink); overflow:hidden; }
+  body { font-family:ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif; user-select:none; -webkit-user-select:none; }
+  #app { position:fixed; inset:0; min-height:100dvh; width:100%; background:#000; display:flex; align-items:center; justify-content:center; padding:env(safe-area-inset-top) 3vw env(safe-area-inset-bottom); touch-action:manipulation; }
+  #clock { direction:ltr; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums lining-nums; font-size:clamp(6rem, 27vh, 16rem); line-height:1; letter-spacing:-.035em; font-weight:750; color:#f7f7f7; }
+  #clock.with-seconds { font-size:clamp(3.5rem, 20vw, 13rem); letter-spacing:-.045em; }
+  #status { position:absolute; top:max(12px,env(safe-area-inset-top)); left:0; right:0; text-align:center; color:#666; font-size:12px; letter-spacing:.02em; opacity:0; transition:opacity .25s; pointer-events:none; }
+  #status.show { opacity:1; }
+  #settings { position:absolute; inset:0; display:none; align-items:center; justify-content:center; padding:22px; background:rgba(0,0,0,.96); z-index:5; }
+  #settings.open { display:flex; }
+  .sheet { width:min(460px,100%); max-height:min(88dvh,720px); overflow:auto; background:#111; border:1px solid #292929; border-radius:22px; padding:22px; display:grid; gap:16px; box-shadow:0 18px 60px #000; }
+  h2 { font-size:19px; margin:0; font-weight:700; }
+  label { display:grid; gap:8px; color:#aaa; font-size:14px; }
+  select,button { font:inherit; color:#eee; background:#171717; border:1px solid #333; border-radius:12px; padding:12px 14px; }
+  select { width:100%; background:#080808; }
+  .checkrow { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 14px; border:1px solid #333; background:#080808; border-radius:12px; color:#eee; font-size:14px; }
+  .checkrow input { width:20px; height:20px; accent-color:#f4f4f4; }
+  .notice { color:#aaa; background:#171717; border:1px solid #303030; border-radius:12px; padding:12px 14px; font-size:12px; line-height:1.7; }
+  button { cursor:pointer; }
+  .actions { display:flex; gap:10px; }
+  .actions button { flex:1; }
+  .primary { background:#f4f4f4; color:#090909; border-color:#f4f4f4; font-weight:700; }
+  .hint { color:#777; font-size:12px; line-height:1.6; }
+  @media (orientation:portrait) {
+    #clock { font-size:clamp(4.5rem, 18vw, 9rem); }
+    #clock.with-seconds { font-size:clamp(3rem, 13vw, 7rem); }
+  }
+</style>
+</head>
+<body>
+<main id="app" aria-label="ساعة رقمية">
+  <div id="status" aria-live="polite"></div>
+  <div id="clock" aria-label="الوقت الحالي">1:00</div>
+  <section id="settings" role="dialog" aria-modal="true" aria-label="إعدادات الساعة">
+    <div class="sheet">
+      <h2>إعدادات الساعة</h2>
+      <label>تكرار التنبيه
+        <select id="interval">
+          <option value="0">بدون تنبيه</option>
+          <option value="15">كل 15 دقيقة</option>
+          <option value="30" selected>كل 30 دقيقة</option>
+          <option value="60">كل ساعة</option>
+        </select>
+      </label>
+      <label>نغمة التنبيه
+        <select id="tone">
+          <option value="soft" selected>جرس هادئ</option>
+          <option value="bright">نغمة رنانة</option>
+        </select>
+      </label>
+      <label>شكل الخط
+        <select id="fontSelect">
+          <option value="rounded" selected>ناعم ومستدير</option>
+          <option value="modern">بسيط وعصري</option>
+          <option value="geometric">هندسي</option>
+          <option value="serif">كلاسيكي أنيق</option>
+          <option value="mono">رقمي ثابت</option>
+        </select>
+      </label>
+      <label class="checkrow" for="secondsToggle">
+        <span>إظهار الثواني</span>
+        <input id="secondsToggle" type="checkbox">
+      </label>
+      <div class="notice">عدم الإزعاج والمكالمات يتحكم فيهما أندرويد، وليس الموقع. لتقليل المقاطعات فعّل «عدم الإزعاج» من لوحة الإعدادات السريعة في الهاتف.</div>
+      <div class="actions">
+        <button id="testBtn">تجربة الصوت</button>
+        <button id="closeBtn" class="primary">تم</button>
+      </div>
+      <div class="hint">اضغط ضغطة مطوّلة على الشاشة لفتح الإعدادات.</div>
+    </div>
+  </section>
+</main>
+<script>
+(() => {
+  const app = document.getElementById('app');
+  const clock = document.getElementById('clock');
+  const settings = document.getElementById('settings');
+  const closeBtn = document.getElementById('closeBtn');
+  const intervalSelect = document.getElementById('interval');
+  const toneSelect = document.getElementById('tone');
+  const fontSelect = document.getElementById('fontSelect');
+  const secondsToggle = document.getElementById('secondsToggle');
+  const testBtn = document.getElementById('testBtn');
+  const status = document.getElementById('status');
+
+  let wakeLock = null;
+  let activated = false;
+  let audioContext = null;
+  let statusTimer = null;
+  let holdTimer = null;
+  let longPressTriggered = false;
+  let pointerStart = null;
+  let lastAlarmKey = '';
+
+  const fonts = {
+    rounded: 'ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif',
+    modern: 'system-ui, "Segoe UI", Roboto, Arial, sans-serif',
+    geometric: '"Trebuchet MS", Arial, sans-serif',
+    serif: 'Georgia, "Times New Roman", serif',
+    mono: 'ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace'
+  };
+
+  function savePreference(key, value) {
+    try { localStorage.setItem(`blackclock_${key}`, value); } catch (_) {}
+  }
+  function loadPreference(key, fallback) {
+    try { return localStorage.getItem(`blackclock_${key}`) ?? fallback; } catch (_) { return fallback; }
+  }
+  fontSelect.value = loadPreference('font', 'rounded');
+  secondsToggle.checked = loadPreference('seconds', 'false') === 'true';
+  intervalSelect.value = loadPreference('interval', '30');
+  toneSelect.value = loadPreference('tone', 'soft');
+
+  function applyFont() {
+    clock.style.fontFamily = fonts[fontSelect.value] || fonts.rounded;
+  }
+  applyFont();
+
+  // Read the phone's current local time and display it in 12-hour format.
+  function updateClock() {
+    const now = new Date();
+    const hour = now.getHours() % 12 || 12;
+    const minute = String(now.getMinutes()).padStart(2, '0');
+    const second = String(now.getSeconds()).padStart(2, '0');
+    clock.textContent = secondsToggle.checked
+      ? `${hour}:${minute}:${second}`
+      : `${hour}:${minute}`;
+    clock.classList.toggle('with-seconds', secondsToggle.checked);
+  }
+  updateClock();
+  setInterval(updateClock, 250);
+
+  fontSelect.addEventListener('change', () => {
+    applyFont();
+    savePreference('font', fontSelect.value);
+  });
+  secondsToggle.addEventListener('change', () => {
+    savePreference('seconds', String(secondsToggle.checked));
+    updateClock();
+  });
+  intervalSelect.addEventListener('change', () => savePreference('interval', intervalSelect.value));
+  toneSelect.addEventListener('change', () => savePreference('tone', toneSelect.value));
+
+  function showStatus(message) {
+    status.textContent = message;
+    status.classList.add('show');
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => status.classList.remove('show'), 3000);
+  }
+
+  async function keepScreenOn() {
+    try {
+      if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+        if (wakeLock) await wakeLock.release().catch(() => {});
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } catch (_) {
+      showStatus('اترك الساعة مفتوحة والشاشة نشطة');
+    }
+  }
+
+  async function activateClock() {
+    if (activated) return;
+    activated = true;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        audioContext = audioContext || new Ctx();
+        if (audioContext.state === 'suspended') await audioContext.resume();
+      }
+    } catch (_) {}
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (_) {}
+    try {
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+    } catch (_) {
+      showStatus('لف الموبايل بالعرض');
+    }
+    await keepScreenOn();
+    showStatus('الساعة تعمل • اضغط مطولاً للإعدادات');
+  }
+
+  function openSettings() {
+    settings.classList.add('open');
+  }
+
+  function chime() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioContext = audioContext || new Ctx();
+      if (audioContext.state === 'suspended') audioContext.resume();
+      const now = audioContext.currentTime;
+      const notes = toneSelect.value === 'bright' ? [880, 1174.66, 1396.91] : [659.25, 880, 1046.5];
+      notes.forEach((frequency, index) => {
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        const start = now + index * 0.19;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.12, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.75);
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.start(start);
+        osc.stop(start + 0.78);
+      });
+    } catch (_) {
+      showStatus('اضغط تجربة الصوت مرة أخرى');
+    }
+  }
+
+  // A single tap activates full-screen + screen-awake mode. A long press opens settings.
+  app.addEventListener('pointerdown', (event) => {
+    if (settings.classList.contains('open') || settings.contains(event.target)) return;
+    pointerStart = { x: event.clientX, y: event.clientY };
+    longPressTriggered = false;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      longPressTriggered = true;
+      openSettings();
+    }, 600);
+  });
+
+  app.addEventListener('pointermove', (event) => {
+    if (!pointerStart || settings.classList.contains('open')) return;
+    const dx = event.clientX - pointerStart.x;
+    const dy = event.clientY - pointerStart.y;
+    if (Math.hypot(dx, dy) > 12) {
+      clearTimeout(holdTimer);
+      pointerStart = null;
+    }
+  });
+
+  function endPress() {
+    clearTimeout(holdTimer);
+    pointerStart = null;
+  }
+  app.addEventListener('pointerup', endPress);
+  app.addEventListener('pointercancel', endPress);
+  app.addEventListener('click', async () => {
+    if (longPressTriggered) {
+      longPressTriggered = false;
+      return;
+    }
+    if (settings.classList.contains('open')) return;
+    await activateClock();
+  });
+  document.addEventListener('pointerup', () => {
+    if (longPressTriggered) setTimeout(() => { longPressTriggered = false; }, 500);
+  }, true);
+
+  closeBtn.addEventListener('click', () => settings.classList.remove('open'));
+  testBtn.addEventListener('click', chime);
+  settings.addEventListener('click', (event) => {
+    if (event.target === settings) settings.classList.remove('open');
+  });
+  window.addEventListener('contextmenu', (event) => event.preventDefault());
+
+  // Chime at wall-clock quarter/half/hour boundaries, not a drifting timer.
+  setInterval(() => {
+    const minutes = Number(intervalSelect.value);
+    if (!activated || minutes <= 0) return;
+    const now = new Date();
+    const minute = now.getMinutes();
+    if (now.getSeconds() > 1 || minute % minutes !== 0) return;
+    const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${minute}`;
+    if (key !== lastAlarmKey) {
+      lastAlarmKey = key;
+      chime();
+    }
+  }, 500);
+
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && activated) await keepScreenOn();
+  });
+
+  showStatus('المس الشاشة مرة لتفعيلها • اضغط مطولاً للإعدادات');
+})();
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
